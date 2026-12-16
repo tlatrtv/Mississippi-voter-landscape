@@ -31,6 +31,10 @@ python3 scripts/export_data.py /path/to/revised-workbook.xlsx
 
 The default output is `data/dashboard.json`. Use `--output /tmp/dashboard.json` for a dry run with a separate file. The exporter normally reads the voter-file date from the dated registration source named in `Registration methods`. Supply `--voter-file-date YYYY-MM-DD` if that filename lacks a date or has a known error. Use `--updated YYYY-MM-DD` to record a specific validation date. Commit the regenerated JSON after reviewing the output and checking the site locally.
 
+The exporter also loads the separately maintained `data/house-returns.csv`. Routine voter-file updates reuse this file. It contains one aggregate record per election year, county FIPS, and U.S. House district, with three named-candidate vote counts. Use `--house-returns PATH` to validate an alternate copy. The exporter checks coverage, reconciles each cycle against the documented district totals, and verifies the Harrison counts against the workbook. A new election series or corrected official totals require updating the year and reconciliation definitions.
+
+2022 House county results come from the [OpenElections precinct transcription](https://github.com/openelections/openelections-data-ms/blob/master/2022/20221108__ms__general__precinct.csv), aggregated to county and district and checked against the [Mississippi Secretary of State’s certified district results](https://www.sos.ms.gov/elections/electionresults_aspx/elections_results_2022_certified.aspx). The transcription has one additional Republican vote in District 1. The county rollup retains that vote as transcribed. 2026 results reconcile to the [Mississippi Secretary of State’s official recapitulation](https://www.sos.ms.gov/Content/documents/Elections/results/Statewide%20Recapitulation%20Report2026.pdf).
+
 The exporter reads the analytical tables by their workbook labels and checks FIPS, duplicate keys, aggregation, participation overlap, registration, Census figures, party-share arithmetic, and coverage. A validation error exits with a nonzero code and preserves the existing JSON. Missing formula caches typically appear as missing records or failed reconciliations. Maintain the analytical sheet layout, table headers, age categories, and election-series definitions for routine monthly refreshes. A redesigned workbook or a new election series may require an explicit exporter and schema update. The exporter uses the workbook’s existing regression and cohort results rather than refitting models.
 
 | Repository path | Purpose |
@@ -38,6 +42,7 @@ The exporter reads the analytical tables by their workbook labels and checks FIP
 | `index.html`, `assets/styles.css`, `assets/dashboard.js` | Presentation, map and chart rendering, and dashboard controls |
 | `assets/data.js` | Data-source configuration, API and static loaders, and schema validation |
 | `data/dashboard.json` | Validated public aggregate dataset |
+| `data/house-returns.csv` | Aggregate named-candidate House vote totals used by the exporter |
 | `data/counties.geojson` | Separate Mississippi county geometry |
 | `scripts/export_data.py` | Reusable workbook-to-JSON export |
 | `assets/plotly.min.js`, `assets/world_110m.json` | Locally served Plotly and its geographic context |
@@ -54,12 +59,15 @@ The root is one JSON object. Browsers and any future API use the same contract.
 | `counties` | Object keyed by five-digit county FIPS string. Each record includes Census estimates and margins, registration, dated history and changes, overlap, parity, official Senate totals, and coverage |
 | `historical_participation` | One aggregate record per election year. Combined midterm counts, history-export counts, and series coverage remain distinct |
 | `legislative_districts` | Arrays for the U.S. House, Mississippi Senate, and Mississippi House |
+| `house_midterm_comparison` | 2022 and 2026 House results and margin change for each county, each congressional district and statewide. Optional for older API responses |
 | `harrison_election_results` | Official contests, anonymized ballot options with published party or ballot type, vote shares, partisan swings, and voter cohorts |
 | `statistical_findings` | Workbook model estimates, correlations, group comparisons, residual outliers, and statistical notes |
 | `coverage` | Comparison flags, FIPS lists for absent history and below-screen records, screen threshold, and official Senate reconciliation total |
 | `sources_and_methodology` | Public source links and notes on interpretation |
 
 Field suffixes carry their units. `_count` is a number of records, people, or votes as named by the field. `_proportion` is a decimal ratio, so `0.35` displays as 35%. Registration-to-CVAP ratios may exceed 1. `_pp` is a percentage-point difference, so `-4.5` displays as −4.5 pp. The model slopes ending in `_pp_per_pp` are outcome percentage points per point of youth concentration. `_moe90_` is a 90% margin of error. Numeric precision is retained in JSON and formatted on display. `null` means unavailable or not applicable. A numeric zero is a valid observed value.
+
+House comparison records are grouped under `counties` (keyed by FIPS), `districts` (keyed by district ID), and `statewide`. Each includes two year records containing party counts, named-candidate total, Democratic and Republican shares of named votes, Republican lead in percentage points, and district IDs. Counties that span districts sum all of their county votes across House contests. The margin is Republican share minus Democratic share, in percentage points. `change_toward_democrats_pp` is the 2022 margin minus the 2026 margin. A positive value indicates a shift toward Democrats. These are election returns for all 82 counties, independent of voter-file history.
 
 The initial export has 82 counties overall, 78 with 2026 voter-file history for the comparable midterm sample, and 73 after applying the 80% official Senate coverage screen. All counties remain visible and selectable. Unavailable 2026 history appears as `null`, while official returns remain available. Midterm ratios use a fixed ACS 2020–2024 CVAP denominator. Historical voter-file participation is observed among people who remain on the reporting-date roster.
 
