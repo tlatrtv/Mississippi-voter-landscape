@@ -2,6 +2,8 @@
 
 A static research dashboard for Rock the Vote. It combines county-level Census estimates, aggregate voter-file participation, and official election returns. County and district assignments follow the roster snapshot. The age measures describe the citizen voting-age population (CVAP), and age-parity benchmarks are hypothetical.
 
+The dashboard opens with a statewide snapshot. Select a county on the map, in the county menu or in the comparison table. Harrison’s individual race results and voter cohorts are available within its county profile. The Mississippi Delta section compares participation from 2022 to 2026.
+
 ## Run locally
 
 From the directory containing `index.html`:
@@ -22,10 +24,10 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The dashboard loads its J
 
 ## Refresh the data
 
-Keep the authoritative workbook outside the repository. Recalculate and save it in Excel so that formulas in its analytical worksheets have cached values. Python 3.10+ and `openpyxl` are required for the export only.
+Keep the authoritative workbook outside the repository. Recalculate and save it in Excel so that formulas in its analytical worksheets have cached values. Python 3.10+, `openpyxl`, `numpy` and `scipy` are required for the export only.
 
 ```sh
-python3 -m pip install 'openpyxl>=3.1,<4'
+python3 -m pip install 'openpyxl>=3.1,<4' 'numpy>=1.24' 'scipy>=1.11'
 python3 scripts/export_data.py /path/to/revised-workbook.xlsx
 ```
 
@@ -42,9 +44,10 @@ The exporter reads the analytical tables by their workbook labels and checks FIP
 | `index.html`, `assets/styles.css`, `assets/dashboard.js` | Presentation, map and chart rendering, and dashboard controls |
 | `assets/data.js` | Data-source configuration, API and static loaders, and schema validation |
 | `data/dashboard.json` | Validated public aggregate dataset |
+| `data/acs-county-controls.csv` | County ACS poverty and educational attainment counts for extended models |
 | `data/house-returns.csv` | Aggregate named-candidate House vote totals used by the exporter |
 | `data/counties.geojson` | Separate Mississippi county geometry |
-| `scripts/export_data.py` | Reusable workbook-to-JSON export |
+| `scripts/export_data.py`, `scripts/participation_growth.py` | Validated workbook-to-JSON export and reproducible paired-county models |
 | `assets/plotly.min.js`, `assets/world_110m.json` | Locally served Plotly and its geographic context |
 
 ## JSON schema 1.0.0
@@ -61,6 +64,7 @@ The root is one JSON object. Browsers and any future API use the same contract.
 | `legislative_districts` | Arrays for the U.S. House, Mississippi Senate, and Mississippi House |
 | `house_midterm_comparison` | 2022 and 2026 House results and margin change for each county, each congressional district and statewide. Optional for older API responses |
 | `harrison_election_results` | Official contests, anonymized ballot options with published party or ballot type, vote shares, partisan swings, and voter cohorts |
+| `participation_growth` | Paired rates, county diagnostics, model estimates, fixed group comparisons, controls and methods. Optional in older API responses |
 | `statistical_findings` | Workbook model estimates, correlations, group comparisons, residual outliers, and statistical notes |
 | `coverage` | Comparison flags, FIPS lists for absent history and below-screen records, screen threshold, and official Senate reconciliation total |
 | `sources_and_methodology` | Public source links and notes on interpretation |
@@ -70,6 +74,16 @@ Field suffixes carry their units. `_count` is a number of records, people, or vo
 House comparison records are grouped under `counties` (keyed by FIPS), `districts` (keyed by district ID), and `statewide`. Each includes two year records containing party counts, named-candidate total, Democratic and Republican shares of named votes, Republican lead in percentage points, and district IDs. Counties that span districts sum all of their county votes across House contests. The margin is Republican share minus Democratic share, in percentage points. `change_toward_democrats_pp` is the 2022 margin minus the 2026 margin. A positive value indicates a shift toward Democrats. These are election returns for all 82 counties, independent of voter-file history.
 
 The initial export has 82 counties overall, 78 with 2026 voter-file history for the comparable midterm sample, and 73 after applying the 80% official Senate coverage screen. All counties remain visible and selectable. Unavailable 2026 history appears as `null`, while official returns remain available. Midterm ratios use a fixed ACS 2020–2024 CVAP denominator. Historical voter-file participation is observed among people who remain on the reporting-date roster.
+
+## The Mississippi Delta
+
+The default series compares 2022 and 2026 votes for named U.S. House candidates in all 82 counties. Each county uses its fixed ACS 2020–2024 B29001 CVAP as a denominator. The 2026 ballot also featured a Senate race. House candidate slates, race closeness and local or judicial offices varied, and the House counts omit ballots with no valid named-candidate vote in that contest. The methods panel shows district margins as a descriptive comparison of closeness. The two voter-file sensitivity series compare observed voter IDs on the December 2026 roster in 78 matched or 73 screened counties. They remain distinct from the House series.
+
+The export refits all growth models from the workbook's county population and roster data, the validated House CSV and separately maintained `data/acs-county-controls.csv`. Use `--acs-controls PATH` to supply an updated, schema-compatible control file. The checked-in controls are from the [2020–2024 ACS table-based summary files](https://www.census.gov/programs-surveys/acs/data/summary-file.2024.html). Select GEO_ID codes beginning `0500000US28`. B17001 cells 001 and 002 supply the poverty universe and count below poverty. B15003 cell 001 is the population age 25+ and cells 022 through 025 sum to bachelor's degree or higher. Preserve the window when comparing estimates across these inputs. The workbook's four new analysis tabs record the resulting model and diagnostic release, alongside formula-linked county calculations. Existing statistical analysis stays in its original worksheets and dashboard section.
+
+`participation_growth.series` keys are `house`, `roster` and `screened`. Within each series, `counties` is keyed by five-digit FIPS and includes vote or ID counts, two rates, count and percentage-point change, relative change, fixed group label, and per-outcome diagnostics. Absence of a county in a restricted series means its paired measure is unavailable in that series. It remains in the county selector. Outcome keys are `2022`, `2026` and `change`. Each has Pearson r, p and a Fisher interval, along with six models crossing three covariate sets with equal county vs. CVAP weights. The adjusted controls are log CVAP and Census latitude and longitude. The extended model adds ACS poverty and degree shares. `ci95_low` and `ci95_high` use the units of their enclosing statistic. The paired slope-change test regresses within-county change on the same covariates and weights used for the level models. Residuals and Holm-adjusted outlier p-values use the equal-county geographic model. Inference is exploratory and conditions on ACS inputs; the model does not account for residual spatial dependence.
+
+The highest and lowest 20 youth-share counties are assigned once across all 82 counties. Restricted series omit only counties lacking a valid pair in the selected sample. `groups` provides the means, weights, relative change, and Welch comparisons of high-minus-low gaps, including the difference in changes. County-level results cannot establish age-specific voting behavior.
 
 ## Connect an API later
 

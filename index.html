@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Explore Mississippi county demographics, voter-file participation, and election results.">
+  <title>Mississippi Youth Voting | County Dashboard</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/plotly.min.js"></script>
+  <script type="module" src="assets/dashboard.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to dashboard</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="#main"><span class="mark" aria-hidden="true"></span><span>Mississippi <b>Youth Voting</b></span></a>
+      <nav aria-label="Dashboard sections">
+        <a href="#snapshot">Statewide</a><a href="#counties">Counties</a><a href="#growth" id="growth-nav" hidden>The Mississippi Delta</a><a href="#participation">Participation</a><a href="#districts">Districts</a><a href="#methods">Methods</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="research">Rock the Vote research</p>
+        <h1 id="page-title">Mississippi youth voting</h1>
+        <p class="intro">Explore county demographics, recorded voter participation, and election results across Mississippi.</p>
+      </div>
+      <div class="dates" id="reporting-dates" hidden>
+        <div><span>Voter file</span><time id="roster-date"></time></div>
+        <div><span>Data updated</span><time id="update-date"></time></div>
+        <div><span>Census period</span><b id="census-period"></b></div>
+      </div>
+    </section>
+    <p id="load-state" class="notice" role="status">Loading dashboard data…</p>
+    <div id="load-error" class="notice error" role="alert" hidden><p id="load-error-message"></p><button id="retry" type="button">Retry</button></div>
+
+    <div id="dashboard" hidden>
+      <section id="snapshot" aria-labelledby="snapshot-title">
+        <div class="section-heading"><h2 id="snapshot-title">Statewide snapshot</h2><a href="#counties">Explore a county</a></div>
+        <div class="kpis" id="kpis"></div>
+      </section>
+
+      <section id="counties" class="section" aria-labelledby="counties-title">
+        <div class="section-heading">
+          <div><h2 id="counties-title">Explore Mississippi counties</h2><p>Select a county on the map or in the menu to see its profile.</p></div>
+          <label class="field">Map measure<select id="metric"></select></label>
+        </div>
+        <div class="grid county-grid">
+          <article class="panel map-panel">
+            <div class="map-caption"><h3 id="map-title"></h3><button type="button" id="reset-map" class="quiet">Reset map</button></div>
+            <div id="county-map" class="chart map" role="img" aria-label="Interactive choropleth of Mississippi counties"></div>
+            <div id="map-key" class="map-key" aria-hidden="true"></div>
+            <p id="map-note" class="fine"></p>
+          </article>
+          <article class="panel county-profile">
+            <label class="field">County<select id="county-select"></select></label>
+            <p id="county-placeholder">Select a county to compare its demographics, participation and U.S. House results.</p>
+            <div id="county-profile-data" hidden>
+              <h3 id="county-title" tabindex="-1"></h3>
+              <p id="county-coverage" class="coverage-note" aria-live="polite"></p>
+              <div id="county-facts" class="facts"></div>
+              <div id="county-growth-preview" hidden>
+                <h4>2022–2026 participation change</h4>
+                <div id="county-growth-facts" class="facts compact"></div>
+                <p id="county-growth-note" class="fine"></p>
+              </div>
+              <h4>Citizen adults by age</h4>
+              <div id="county-age" class="chart small" role="img" aria-label="Age distribution of citizen adults in the selected county"></div>
+              <div class="panel-divider"></div>
+              <h4 id="county-benchmark-title">Age-parity benchmarks</h4>
+              <div id="county-parity" class="facts compact"></div>
+              <p class="fine">Hypothetical counts if age groups participated in proportion to their share of citizen adults.</p>
+            </div>
+          </article>
+        </div>
+        <article class="panel secondary" id="county-house-panel" aria-labelledby="county-house-title" hidden>
+          <div class="panel-heading">
+            <div><h3 id="county-house-title">U.S. House results, 2022 to 2026</h3><p id="county-house-headline" aria-live="polite"></p></div>
+          </div>
+          <div id="county-house-table" class="scroll-table" tabindex="0" aria-label="Selected county and statewide U.S. House comparison"></div>
+          <p id="county-house-note" class="fine"></p>
+          <p class="fine">Shares use all named candidates. A shift describes the change in the Republican–Democratic margin. Aggregate results cannot show which voters switched parties.</p>
+        </article>
+        <details id="harrison" class="panel secondary" hidden>
+          <summary>Harrison County race results and voter cohorts</summary>
+          <p class="fine">Explore the county’s official races and compare voter-file cohorts across midterms.</p>
+          <article id="harrison-house-comparison" class="panel" aria-labelledby="harrison-house-title" hidden>
+            <h3 id="harrison-house-title">U.S. House District 4, 2022 to 2026</h3>
+            <p id="harrison-house-headline"></p>
+            <div id="harrison-house-facts" class="facts compact"></div>
+            <p class="fine">Same county and congressional race across two midterms. Vote shares include all named candidates. County totals cannot identify individual party switching or youth vote choice.</p>
+          </article>
+          <div class="grid halves secondary">
+            <article class="panel"><h3>Party vote-share changes</h3><div id="swing-chart" class="chart tall" role="img" aria-label="Republican and Democratic vote-share changes"></div><p class="fine">Changes are percentage points. Returns are aggregate and cannot identify how individual age groups voted.</p></article>
+            <article class="panel"><h3>Voters appearing in one period</h3><div id="harrison-timing" class="scroll-table"></div><h4>Registration timing check</h4><div id="harrison-registration-timing" class="scroll-table"></div><p class="fine">A registration date can reflect a registration update or a move. It does not identify age.</p></article>
+          </div>
+          <article class="panel secondary"><div class="panel-heading"><h3>Official contest results</h3><div class="control-pair"><label class="field">Election<select id="race-election"></select></label><label class="field">Contest<select id="race-contest"></select></label></div></div><p id="race-total" class="fine"></p><div id="race-results" class="scroll-table"></div></article>
+        </details>
+        <article class="panel county-table-panel">
+          <div class="panel-heading"><div><h3>Compare counties</h3><p id="ranking-note" class="fine"></p></div><label class="field">Find a county<input id="county-search" type="search" placeholder="County name or FIPS"></label></div>
+          <div class="scroll-table" tabindex="0" aria-label="County comparison table">
+            <table id="county-table"><thead></thead><tbody></tbody></table>
+          </div>
+          <div class="pagination"><span id="page-label" aria-live="polite"></span><div><button id="prev-page" type="button">Previous</button><button id="next-page" type="button">Next</button></div></div>
+        </article>
+      </section>
+
+      <section id="growth" class="section" aria-labelledby="growth-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="growth-title">The Mississippi Delta</h2><p>Did participation grow more in younger counties? A 2022–2026 comparison across all 82 counties.</p><p id="growth-unit" class="fine"></p></div>
+          <label class="field">Participation measure<select id="growth-series"></select></label>
+        </div>
+        <article class="panel">
+          <div id="growth-cards" class="facts"></div>
+          <p id="growth-interpretation" class="fine" aria-live="polite"></p>
+        </article>
+        <div class="grid halves secondary">
+          <article class="panel">
+            <div class="panel-heading"><h3>Youth concentration and participation change</h3><button id="growth-map" type="button" class="quiet">Show on county map</button></div>
+            <div id="growth-scatter" class="chart tall" role="img" aria-label="Youth concentration and change in county participation"></div>
+            <p class="fine">Select a dot to see the county. The line fits an unadjusted regression. The dashed horizontal line marks zero change.</p>
+          </article>
+          <article class="panel">
+            <h3>County trendlines in 2022 and 2026</h3>
+            <div id="growth-trends" class="chart tall" role="img" aria-label="Comparative participation regression trendlines"></div>
+            <p id="growth-slope-note" class="fine"></p>
+          </article>
+        </div>
+        <div class="grid halves secondary">
+          <article class="panel">
+            <h3>Participation by county youth concentration</h3>
+            <div id="growth-bars" class="chart" role="img" aria-label="Grouped comparison of high- and low-youth counties across years"></div>
+            <div id="growth-group-table" class="scroll-table" tabindex="0"></div>
+            <p id="growth-gap-note" class="fine"></p>
+          </article>
+          <article class="panel">
+            <label class="field">County<select id="growth-county"></select></label>
+            <h3 id="growth-county-title"></h3>
+            <div id="growth-county-facts" class="facts compact" hidden></div>
+            <p id="growth-county-note" class="fine"></p>
+            <details><summary>Counties furthest from the model’s expectations</summary><div id="growth-outliers" class="scroll-table" tabindex="0"></div>
+              <p class="fine">The model uses youth share, log CVAP and latitude/longitude. A Holm-adjusted p-value below 0.05 flags an outlier across counties.</p>
+            </details>
+          </article>
+        </div>
+        <article class="panel secondary">
+          <details><summary>All correlations and regressions</summary>
+            <div id="growth-correlations" class="scroll-table" tabindex="0"></div>
+            <div id="growth-models" class="scroll-table secondary" tabindex="0"></div>
+          </details>
+          <details><summary>Sources, comparability and limitations</summary><div id="growth-methods"></div><div id="growth-ballot" class="scroll-table" tabindex="0"></div></details>
+        </article>
+      </section>
+
+      <section id="participation" class="section" aria-labelledby="participation-title">
+        <div class="section-heading"><div><h2 id="participation-title">Participation and retention</h2><p id="participation-context"></p></div><label class="field">Comparison group<select id="participation-group"></select></label></div>
+        <div class="grid halves">
+          <article class="panel"><h3>Recorded votes by election year</h3><div id="participation-chart" class="chart" role="img" aria-label="Recorded votes by election year"></div><div id="year-summary" class="facts compact"></div><p class="fine" id="participation-note"></p></article>
+          <article class="panel"><h3>Which elections did people vote in?</h3><div id="overlap-chart" class="chart overlap" role="img" aria-label="Voting overlap and retention"></div><div id="overlap-summary" class="facts compact"></div><p class="fine" id="overlap-note"></p></article>
+        </div>
+        <div class="grid halves secondary">
+          <article class="panel"><h3>Statewide age profile</h3><div id="state-age" class="chart" role="img" aria-label="Statewide citizen adult age profile"></div><p class="fine">Age shares use ACS citizen voting-age population. Error bars show available 90% margins of error.</p></article>
+          <article class="panel"><h3>Voter registration</h3><div id="registration-facts" class="facts"></div><p class="fine"><span id="registration-context"></span> The statewide roll total includes records without a county.</p></article>
+        </div>
+      </section>
+
+      <section id="districts" class="section" aria-labelledby="districts-title">
+        <div class="section-heading"><div><h2 id="districts-title">Legislative districts</h2><p>Vote changes use the comparable counties and the district assignments on the reporting-date roster.</p></div><div class="control-pair"><label class="field">Chamber<select id="chamber"><option value="us_house">U.S. House</option><option value="state_senate">State Senate</option><option value="state_house">State House</option></select></label><label class="field">District<select id="district"></select></label></div></div>
+        <div class="grid halves">
+          <article class="panel"><h3>Largest recorded gains since 2022</h3><div id="district-chart" class="chart" role="img" aria-label="Districts ranked by change in recorded voters"></div></article>
+          <article class="panel"><h3 id="district-title"></h3><div id="district-facts" class="facts"></div><p class="fine" id="district-note"></p>
+            <div id="district-house-panel" hidden>
+              <div class="panel-divider secondary"></div>
+              <h4>Official House results, 2022 to 2026</h4>
+              <p id="district-house-headline" aria-live="polite"></p>
+              <div id="district-house-facts" class="facts compact"></div>
+              <p class="fine">Includes all official district returns. Vote shares use all named candidates.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="findings" class="section" aria-labelledby="findings-title">
+        <div class="section-heading"><div><h2 id="findings-title">Statistical findings</h2><p>County-level relationships describe places. Individual youth voting cannot be inferred from these comparisons.</p></div><label class="field">Outcome<select id="model"></select></label></div>
+        <div class="grid halves">
+          <article class="panel"><h3>Youth concentration and county outcomes</h3><div id="scatter-chart" class="chart tall" role="img" aria-label="Scatterplot of youth concentration and selected county outcome"></div><p id="scatter-note" class="fine"></p></article>
+          <article class="panel"><h3>Model estimates</h3><div id="model-facts" class="facts compact"></div><h4>Higher- and lower-youth county groups</h4><div id="model-groups" class="facts compact"></div><details><summary>Residual outliers</summary><div id="model-outliers" class="scroll-table"></div></details></article>
+        </div>
+      </section>
+
+      <section id="methods" class="section" aria-labelledby="methods-title">
+        <div class="section-heading"><div><h2 id="methods-title">Coverage, sources and methods</h2><p>Which groups can be compared, and what the figures measure.</p></div></div>
+        <div id="coverage-grid" class="grid coverage-grid"></div>
+        <div class="grid halves secondary">
+          <article class="panel"><h3>Methodology</h3><div id="methodology"></div></article>
+          <article class="panel"><h3>Source documents</h3><ul id="sources"></ul><p id="dataset-version" class="fine"></p></article>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
