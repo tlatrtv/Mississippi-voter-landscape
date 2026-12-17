@@ -85,6 +85,12 @@ The export refits all growth models from the workbook's county population and ro
 
 The highest and lowest 20 youth-share counties are assigned once across all 82 counties. Restricted series omit only counties lacking a valid pair in the selected sample. `groups` provides the means, weights, relative change, and Welch comparisons of high-minus-low gaps, including the difference in changes. County-level results cannot establish age-specific voting behavior.
 
+## House voting growth and partisan swing
+
+The statewide comparison uses one dot per county. The district selector uses the matching county-by-district slice in both years and on both axes. The horizontal measure is the change in named House votes divided by the fixed 2020–2024 citizen-adult population of the whole county. For a split county, this measures the district portion’s contribution per county citizen adult. The age share and youth-group label always describe the whole county. The vertical measure subtracts the 2026 Republican-minus-Democratic margin from the 2022 margin, using all named-candidate votes. Positive values indicate movement toward Democrats. Votes and margins are aggregate.
+
+`house_midterm_comparison.county_districts` is keyed by district ID, then county FIPS. Its records use the existing House comparison schema. `growth_swing_correlations` carries equal-weight Pearson r, two-sided unadjusted p, and the Fisher 95% interval for the statewide and four district views. The export derives all five results from the validated House CSV and workbook CVAP. Older datasets without the new fields can still load.
+
 ## Connect an API later
 
 1. Have the API serve the validated aggregate JSON object described above as `application/json`. Preserve field names, units, availability flags, identifiers, and schema version. Serve it over HTTPS and allow the published site origin through CORS if the domains differ.
